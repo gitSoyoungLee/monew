@@ -284,9 +284,13 @@ def main():
         res = {}
 
         if args.with_index:
-            psql("CREATE INDEX idx_articles_published ON articles (published_date DESC, created_at DESC) "
-                 "WHERE deleted = false; CREATE INDEX idx_comments_article ON comments (article_id); "
+            psql("CREATE INDEX IF NOT EXISTS idx_articles_published "
+                 "ON articles (published_date DESC, created_at DESC) WHERE deleted = false; "
+                 "CREATE INDEX IF NOT EXISTS idx_comments_article ON comments (article_id); "
                  "ANALYZE;")
+        else:
+            psql("DROP INDEX IF EXISTS idx_articles_published; "
+                 "DROP INDEX IF EXISTS idx_comments_article; ANALYZE;")
 
         # 1) 캐시 미적용
         app = App("none", os.path.join(args.out, "app-none-%d.log" % n))

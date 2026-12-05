@@ -38,3 +38,9 @@ out/
 .env
 /logs/
 .idea/
+
+# perf 측정 산출물 (원본 애플리케이션 로그는 용량이 커서 제외, 요약 json/실행 로그만 커밋)
+perf/__pycache__/
+perf/results/app-*.log
+perf/results/applog/
+perf/results-run*.log

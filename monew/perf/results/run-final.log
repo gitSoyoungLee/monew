@@ -1,0 +1,33 @@
+== n=10000
+10000|30000|19991|1000
+  no-cache                     round 1: client 12.82ms elapsed 9.76ms queries [5] query_ms 6.86
+  no-cache                     round 2: client 13.18ms elapsed 10.15ms queries [5] query_ms 7.26
+  no-cache                     round 3: client 13.49ms elapsed 10.08ms queries [5] query_ms 7.24
+  batch-sim no-cache   baseline 14.59ms (n=60) / during 23.07ms (n=38, max 42.50) writer 0.9s
+  redis-miss                   round 1: client 18.43ms elapsed 15.00ms queries [6] query_ms 8.80
+  redis-miss                   round 2: client 17.81ms elapsed 14.47ms queries [6] query_ms 8.91
+  redis-miss                   round 3: client 13.60ms elapsed 11.30ms queries [6] query_ms 7.30
+  redis-hit                    round 1: client 9.96ms elapsed 7.33ms queries [4] query_ms 3.78
+  redis-hit                    round 2: client 13.49ms elapsed 10.10ms queries [4] query_ms 5.57
+  redis-hit                    round 3: client 10.70ms elapsed 8.23ms queries [4] query_ms 4.58
+  batch-sim redis-hit  baseline 8.34ms (n=60) / during 9.93ms (n=90, max 32.00) writer 0.9s
+  caffeine-hit                 round 1: client 11.21ms elapsed 7.46ms queries [4] query_ms 3.77
+  caffeine-hit                 round 2: client 10.12ms elapsed 7.11ms queries [4] query_ms 3.71
+  caffeine-hit                 round 3: client 9.77ms elapsed 6.97ms queries [4] query_ms 4.04
+== n=100000
+100000|300000|199804|1000
+  no-cache                     round 1: client 57.08ms elapsed 52.63ms queries [5] query_ms 47.16
+  no-cache                     round 2: client 54.02ms elapsed 49.94ms queries [5] query_ms 44.96
+  no-cache                     round 3: client 53.32ms elapsed 49.13ms queries [5] query_ms 44.43
+  batch-sim no-cache   baseline 50.95ms (n=60) / during 63.75ms (n=16, max 84.32) writer 1.0s
+  redis-miss                   round 1: client 59.63ms elapsed 55.52ms queries [6] query_ms 47.09
+  redis-miss                   round 2: client 58.12ms elapsed 53.73ms queries [6] query_ms 45.59
+  redis-miss                   round 3: client 62.13ms elapsed 57.60ms queries [6] query_ms 49.39
+  redis-hit                    round 1: client 22.70ms elapsed 19.26ms queries [4] query_ms 15.33
+  redis-hit                    round 2: client 23.25ms elapsed 19.88ms queries [4] query_ms 15.35
+  redis-hit                    round 3: client 20.99ms elapsed 17.80ms queries [4] query_ms 14.07
+  batch-sim redis-hit  baseline 23.02ms (n=60) / during 22.35ms (n=43, max 29.14) writer 1.0s
+  caffeine-hit                 round 1: client 26.86ms elapsed 22.39ms queries [4] query_ms 17.41
+  caffeine-hit                 round 2: client 20.75ms elapsed 17.26ms queries [4] query_ms 13.86
+  caffeine-hit                 round 3: client 20.94ms elapsed 17.59ms queries [4] query_ms 14.15
+saved /home/user/monew/monew/perf/results/results.json
