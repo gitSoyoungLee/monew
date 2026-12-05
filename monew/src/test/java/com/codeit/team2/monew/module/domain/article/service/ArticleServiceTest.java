@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.codeit.team2.monew.module.TestEntityFactory;
+import com.codeit.team2.monew.module.domain.article.cache.ArticleListCache;
 import com.codeit.team2.monew.module.domain.article.dto.ArticleViewDto;
 import com.codeit.team2.monew.module.domain.article.dto.CursorPageResponseArticleDto;
 import com.codeit.team2.monew.module.domain.article.dto.request.ArticleOrderBy;
@@ -57,12 +58,14 @@ public class ArticleServiceTest {
     private CommentRepository commentRepository;
     @Spy
     private ApplicationEventPublisher publisher;
+    @Mock
+    private ArticleListCache articleListCache; // isCacheable() 기본값 false -> 기존(비캐시) 경로 검증
 
     @BeforeEach
     void setup() {
         articleMapper = new ArticleMapperImpl();
         articleService = new ArticleServiceImpl(articleRepository, articleViewRepository,
-            userRepository, articleMapper, commentRepository, publisher);
+            userRepository, articleMapper, commentRepository, publisher, articleListCache);
     }
 
     @Test

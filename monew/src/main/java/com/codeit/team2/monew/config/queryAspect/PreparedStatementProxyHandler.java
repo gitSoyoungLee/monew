@@ -19,11 +19,12 @@ public class PreparedStatementProxyHandler implements InvocationHandler {
     public Object invoke(final Object proxy, final Method method, final Object[] args)
         throws Throwable {
         if (isExecuteQuery(method)) {
-            final Long beforeTime = System.currentTimeMillis();
+            // currentTimeMillis 는 1ms 미만 쿼리를 0 으로 기록하므로 nanoTime 으로 측정한다.
+            final long beforeTime = System.nanoTime();
             final Object result = method.invoke(preparedStatement, args);
-            final Long afterTime = System.currentTimeMillis();
+            final long afterTime = System.nanoTime();
             queryStatistics.addQueryCount();
-            queryStatistics.addQueryTime(afterTime - beforeTime);
+            queryStatistics.addQueryTimeNanos(afterTime - beforeTime);
 
             return result;
         }

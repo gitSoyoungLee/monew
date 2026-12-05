@@ -1,5 +1,6 @@
 package com.codeit.team2.monew.module.domain.article.backup.service;
 
+import com.codeit.team2.monew.module.domain.article.cache.ArticleListCache;
 import com.codeit.team2.monew.module.domain.article.backup.dto.ArticleBackupDto;
 import com.codeit.team2.monew.module.domain.article.backup.dto.ArticleRestoreResultDto;
 import com.codeit.team2.monew.module.domain.article.backup.exception.ArticleBackupErrorCode;
@@ -47,6 +48,7 @@ public class ArticleRestoreService {
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
     private final ArticleRestoreTransactionService transactionService;
+    private final ArticleListCache articleListCache;
 
     @Value("${aws.s3.bucket-name}")
     private String bucketName;
@@ -80,6 +82,8 @@ public class ArticleRestoreService {
         }
 
         log.info("Completed article restoration. Total dates processed: {}", results.size());
+        // 날짜별 REQUIRES_NEW 트랜잭션이 모두 커밋된 뒤이므로 바로 무효화한다.
+        articleListCache.invalidate("article:restore");
         return results;
     }
 

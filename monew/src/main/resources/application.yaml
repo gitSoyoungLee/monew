@@ -24,6 +24,10 @@ spring:
     job:
       name: deleteNotificationJob
       enabled: false  # 애플리케이션 시작 시 모든 배치 작업 자동 실행 방지
+  data:
+    redis:
+      repositories:
+        enabled: false # Redis는 캐시 용도로만 사용 (Spring Data Redis 리포지토리 스캔 비활성화)
   jackson:
     time-zone: Asia/Seoul
     date-format: yyyy-MM-dd HH:mm:ss
@@ -61,6 +65,17 @@ aws:
     bucket-name: ${AWS_S3_BUCKET_NAME}
     log-prefix: logs
 
+monew:
+  cache:
+    article-list:
+      # redis | caffeine | none (none = 캐시 미적용, 기존 조회 경로 그대로)
+      # 운영 인프라에 아직 Redis가 없으므로 기본값은 none. dev 프로필에서 redis로 켠다.
+      type: none
+      # 안전장치 TTL: 배치 완료 시점 무효화가 실패했을 때 stale 데이터가 남는 최대 시간(= 배치 주기)
+      ttl: 1h
+      # 배치 완료 후 미리 채워둘 limit 목록 (프론트 기본 요청 limit=50)
+      warm-up-limits: 50
+
 app:
   db-type: postgresql  # postgresql || mongodb
   version: ${version}
@@ -93,6 +108,9 @@ management:
   endpoint:
     health:
       show-details: "ALWAYS"
+  health:
+    redis:
+      enabled: false # Redis를 쓰지 않는 환경에서 health가 DOWN이 되지 않도록 (dev에서 켬)
   info:
     env:
       enabled: true

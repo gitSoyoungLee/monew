@@ -44,11 +44,15 @@ public class QueryStatisticsAop {
                     .getRequestURI());
         }
 
+        long start = System.nanoTime();
         Object result = joinPoint.proceed();
+        double elapsedMs = (System.nanoTime() - start) / 1_000_000.0;
 
-        log.info("Query Statistics: URL = {},  Query Count = {}, Query Time = {}(ms)",
+        // Elapsed = 컨트롤러 메서드 실행 시간(서버 내부 응답 시간). 직렬화·필터·네트워크 시간은 포함하지 않는다.
+        log.info("Query Statistics: URL = {},  Query Count = {}, Query Time = {}(ms), Elapsed = {}(ms)",
             queryStatistics.getApiUrl(), queryStatistics.getQueryCounts(),
-            queryStatistics.getQueryTime());
+            String.format("%.3f", queryStatistics.getQueryTime()),
+            String.format("%.3f", elapsedMs));
         return result;
     }
 }

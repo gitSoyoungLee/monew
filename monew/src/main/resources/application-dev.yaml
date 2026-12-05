@@ -18,6 +18,23 @@ spring:
     admin:
       client:
         url: http://localhost:9090
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # Redis 장애 시 요청이 오래 묶이지 않도록 짧게 (기본값은 60초)
+      timeout: 200ms
+      connect-timeout: 200ms
+      repositories:
+        enabled: false
+monew:
+  cache:
+    article-list:
+      type: redis
+management:
+  health:
+    redis:
+      enabled: true
 logging:
   level:
     org.mongodb.driver.protocol.command: DEBUG

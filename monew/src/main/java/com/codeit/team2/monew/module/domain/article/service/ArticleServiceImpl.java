@@ -1,5 +1,8 @@
 package com.codeit.team2.monew.module.domain.article.service;
 
+import com.codeit.team2.monew.module.domain.article.cache.ArticleListCache;
+import com.codeit.team2.monew.module.domain.article.cache.ArticleListSnapshot;
+import com.codeit.team2.monew.module.domain.article.dto.ArticleDynamicCounts;
 import com.codeit.team2.monew.module.domain.article.dto.ArticleDto;
 import com.codeit.team2.monew.module.domain.article.dto.ArticleViewDto;
 import com.codeit.team2.monew.module.domain.article.dto.CursorPageResponseArticleDto;
@@ -15,9 +18,14 @@ import com.codeit.team2.monew.module.domain.user.entity.User;
 import com.codeit.team2.monew.module.domain.user.exception.UserNotFoundException;
 import com.codeit.team2.monew.module.domain.user.repository.UserRepository;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +46,7 @@ public class ArticleServiceImpl implements ArticleService {
     private final ArticleMapper articleMapper;
     private final CommentRepository commentRepository;
     private final ApplicationEventPublisher publisher;
+    private final ArticleListCache articleListCache;
 
     @Transactional
     @Override
@@ -73,6 +82,7 @@ public class ArticleServiceImpl implements ArticleService {
 
         article.softDelete();
         // TODO : soft delete 시 연관 entity 어떻게 처리할 지
+        articleListCache.invalidate("article:softDelete");
     }
 
     @Override
@@ -82,6 +92,7 @@ public class ArticleServiceImpl implements ArticleService {
         articleRepository.delete(article);
 
         // TODO : Comment 도메인 완성시 같이 삭제 (CascadeType)
+        articleListCache.invalidate("article:hardDelete");
     }
 
     private Article getArticleOrThrow(UUID articleId) {
@@ -101,7 +112,14 @@ public class ArticleServiceImpl implements ArticleService {
             log.debug("User Not Found - userId: {}", userId);
             throw new UserNotFoundException(userId);
         }
-        
+
+        // 기본 조건 첫 페이지: 공용 스냅샷은 캐시에서, 사용자별/동적 값은 요청마다 조회해 합친다.
+        if (articleListCache.isCacheable(cursorPageRequestArticleDto)) {
+            ArticleListSnapshot snapshot = articleListCache.getFirstPage(
+                cursorPageRequestArticleDto.limit());
+            return assemble(userId, snapshot);
+        }
+
         Slice<Article> slices = articleRepository.findWithCursor(cursorPageRequestArticleDto);
 
         List<Article> articles = slices.getContent();
@@ -149,5 +167,41 @@ public class ArticleServiceImpl implements ArticleService {
 
         return new CursorPageResponseArticleDto(articleDtos, cursor, after, articles.size(),
             totalElements, hasNext);
+    }
+
+    /**
+     * 캐시된 공용 스냅샷 + 요청마다 조회한 값(조회 여부, 조회수, 댓글 수)으로 응답을 만든다.
+     * 스냅샷 객체는 읽기만 하고 수정하지 않는다.
+     */
+    private CursorPageResponseArticleDto assemble(UUID userId, ArticleListSnapshot snapshot) {
+        List<UUID> articleIds = snapshot.items().stream()
+            .map(ArticleListSnapshot.Item::id)
+            .toList();
+
+        Map<UUID, ArticleDynamicCounts> countsById = Map.of();
+        Set<UUID> viewedArticleIds = Set.of();
+        if (!articleIds.isEmpty()) {
+            countsById = articleRepository.findDynamicCountsByIds(articleIds).stream()
+                .collect(Collectors.toMap(ArticleDynamicCounts::articleId, Function.identity()));
+            viewedArticleIds = new HashSet<>(
+                articleViewRepository.findViewedArticleIds(userId, articleIds));
+        }
+
+        List<ArticleDto> articleDtos = new ArrayList<>(articleIds.size());
+        for (ArticleListSnapshot.Item item : snapshot.items()) {
+            ArticleDynamicCounts counts = countsById.get(item.id());
+            if (counts == null) {
+                // 스냅샷 이후 삭제된 기사 (무효화 직전의 짧은 구간). 응답에서 제외한다.
+                continue;
+            }
+            articleDtos.add(new ArticleDto(item.id(), item.source(), item.sourceUrl(),
+                item.title(), item.publishDate(), item.summary(),
+                Objects.requireNonNullElse(counts.commentCount(), 0L), counts.viewCount(),
+                viewedArticleIds.contains(item.id())));
+        }
+
+        return new CursorPageResponseArticleDto(articleDtos, snapshot.nextCursor(),
+            snapshot.nextAfter(), articleDtos.size(), snapshot.totalElements(),
+            snapshot.hasNext());
     }
 }

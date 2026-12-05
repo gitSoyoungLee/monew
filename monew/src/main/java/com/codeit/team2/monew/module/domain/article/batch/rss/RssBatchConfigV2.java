@@ -4,6 +4,7 @@ package com.codeit.team2.monew.module.domain.article.batch.rss;
 import com.codeit.team2.monew.module.domain.article.dto.ArticleInterestCreateCommand;
 import com.codeit.team2.monew.module.domain.article.entity.DummyArticle;
 import java.util.List;
+import com.codeit.team2.monew.module.domain.article.cache.ArticleListCacheInvalidationListener;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
@@ -52,9 +53,11 @@ public class RssBatchConfigV2 {
     @Bean
     public Job rssArticleBatchJobV2(JobRepository jobRepository,
         Step rssArticleBatchStepV2,
-        DummyArticleCleanupListener listener) {
+        DummyArticleCleanupListener listener,
+        ArticleListCacheInvalidationListener cacheInvalidationListener) {
         return new JobBuilder("rssArticleBatchJobV2", jobRepository)
             .start(rssArticleBatchStepV2)
+            .listener(cacheInvalidationListener)
             .build();
     }
 

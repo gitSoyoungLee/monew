@@ -16,14 +16,21 @@ public class QueryStatistics {
 
     private String apiUrl;
     private Long queryCounts = 0L;
-    private Long queryTime = 0L;
+    private Long queryTimeNanos = 0L;
 
     public void setApiUrl(String url) {
         this.apiUrl = url;
     }
 
-    public void addQueryTime(Long queryTime) {
-        this.queryTime += queryTime;
+    public void addQueryTimeNanos(long queryTimeNanos) {
+        this.queryTimeNanos += queryTimeNanos;
+    }
+
+    /**
+     * 쿼리 실행 시간 합 (ms, 소수점 포함)
+     */
+    public double getQueryTime() {
+        return queryTimeNanos / 1_000_000.0;
     }
 
     public void addQueryCount() {

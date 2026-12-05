@@ -4,6 +4,7 @@ import com.codeit.team2.monew.module.domain.article.dto.ArticleInterestCreateCom
 import com.codeit.team2.monew.module.domain.interest.entity.Keyword;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
+import com.codeit.team2.monew.module.domain.article.cache.ArticleListCacheInvalidationListener;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
@@ -52,9 +53,11 @@ public class ArticleBatchConfig {
 
     @Bean
     public Job articleBatchJob(JobRepository jobRepository,
-        PlatformTransactionManager transactionManager) {
+        PlatformTransactionManager transactionManager,
+        ArticleListCacheInvalidationListener cacheInvalidationListener) {
         return new JobBuilder("articleBatchJob", jobRepository)
             .start(articleBatchStep(jobRepository, transactionManager))
+            .listener(cacheInvalidationListener)
             .build();
     }
 }

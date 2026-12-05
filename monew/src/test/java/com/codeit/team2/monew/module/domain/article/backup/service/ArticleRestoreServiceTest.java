@@ -77,7 +77,8 @@ class ArticleRestoreServiceTest {
 
     @BeforeEach
     void setUp() {
-        restoreService = new ArticleRestoreService(s3Client, objectMapper, jdbcTemplate, transactionService);
+        restoreService = new ArticleRestoreService(s3Client, objectMapper, jdbcTemplate, transactionService,
+            mock(com.codeit.team2.monew.module.domain.article.cache.ArticleListCache.class));
 
         lenient().when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
             .thenReturn(Collections.emptyList());
