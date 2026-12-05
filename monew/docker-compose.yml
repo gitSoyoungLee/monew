@@ -1,0 +1,30 @@
+# 로컬 개발/성능 측정용 인프라 (dev 프로필의 접속 정보와 일치)
+#   docker compose up -d
+# 운영(ECS)에는 아직 Redis 가 없으므로 운영 기본 설정은 monew.cache.article-list.type=none 이다.
+services:
+  postgres:
+    image: postgres:16
+    container_name: monew-postgres
+    environment:
+      POSTGRES_DB: monew
+      POSTGRES_USER: monew
+      POSTGRES_PASSWORD: monew1234
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U monew -d monew" ]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    container_name: monew-redis
+    # 캐시 전용: 영속화 끄고, 메모리 상한 + LRU 로 오래된 버전 키를 밀어낸다
+    command: [ "redis-server", "--save", "", "--appendonly", "no",
+               "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru" ]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 2s
+      retries: 30

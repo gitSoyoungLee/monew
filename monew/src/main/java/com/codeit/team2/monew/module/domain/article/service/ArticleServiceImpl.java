@@ -22,10 +22,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -178,25 +176,29 @@ public class ArticleServiceImpl implements ArticleService {
             .map(ArticleListSnapshot.Item::id)
             .toList();
 
-        Map<UUID, ArticleDynamicCounts> countsById = Map.of();
+        Map<UUID, Long> viewCountById = Map.of();
+        Map<UUID, Long> commentCountById = Map.of();
         Set<UUID> viewedArticleIds = Set.of();
         if (!articleIds.isEmpty()) {
-            countsById = articleRepository.findDynamicCountsByIds(articleIds).stream()
-                .collect(Collectors.toMap(ArticleDynamicCounts::articleId, Function.identity()));
+            viewCountById = articleRepository.findViewCountsByIds(articleIds).stream()
+                .collect(Collectors.toMap(ArticleDynamicCounts::articleId,
+                    ArticleDynamicCounts::viewCount));
+            commentCountById = commentRepository.countByArticleIds(articleIds).stream()
+                .collect(Collectors.toMap(row -> (UUID) row[0], row -> (Long) row[1]));
             viewedArticleIds = new HashSet<>(
                 articleViewRepository.findViewedArticleIds(userId, articleIds));
         }
 
         List<ArticleDto> articleDtos = new ArrayList<>(articleIds.size());
         for (ArticleListSnapshot.Item item : snapshot.items()) {
-            ArticleDynamicCounts counts = countsById.get(item.id());
-            if (counts == null) {
+            Long viewCount = viewCountById.get(item.id());
+            if (viewCount == null) {
                 // 스냅샷 이후 삭제된 기사 (무효화 직전의 짧은 구간). 응답에서 제외한다.
                 continue;
             }
             articleDtos.add(new ArticleDto(item.id(), item.source(), item.sourceUrl(),
                 item.title(), item.publishDate(), item.summary(),
-                Objects.requireNonNullElse(counts.commentCount(), 0L), counts.viewCount(),
+                commentCountById.getOrDefault(item.id(), 0L), viewCount,
                 viewedArticleIds.contains(item.id())));
         }
 

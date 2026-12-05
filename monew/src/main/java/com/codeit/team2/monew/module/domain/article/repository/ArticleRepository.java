@@ -15,16 +15,17 @@ public interface ArticleRepository extends JpaRepository<Article, UUID>, Article
     List<Article> findAllBySourceUrlIn(Set<String> sourceUrl);
 
     /**
-     * 캐시된 기사 목록에 합칠 동적 값(조회수, 댓글 수)을 PK IN 으로 한 번에 조회한다.
-     * 삭제된 기사는 결과에서 빠지므로, 캐시 스냅샷에 남아 있더라도 응답에서 제외할 수 있다.
+     * 캐시된 기사 목록에 합칠 조회수를 PK IN 으로 조회한다. 삭제된 기사는 결과에서 빠진다.
+     * <p>
+     * 처음에는 조회수와 댓글 수를 LEFT JOIN + GROUP BY 한 쿼리로 합쳤으나(쿼리 3회), 측정 결과 그 쿼리는
+     * comments 전체를 단일 스레드로 Hash Right Join 하여 기존 댓글 수 IN 쿼리(병렬 Seq Scan)보다 느렸다
+     * (기사 10만/댓글 30만 기준 약 19.8ms vs 12.3ms). 그래서 댓글 수는 기존 쿼리를 재사용하고 조회수만 따로 읽는다.
      */
     @Query("""
         SELECT new com.codeit.team2.monew.module.domain.article.dto.ArticleDynamicCounts(
-            a.id, a.viewCount, COUNT(c.id))
+            a.id, a.viewCount, 0L)
         FROM Article a
-        LEFT JOIN Comment c ON c.article = a AND c.deleted = false
         WHERE a.id IN :ids AND a.deleted = false
-        GROUP BY a.id, a.viewCount
         """)
-    List<ArticleDynamicCounts> findDynamicCountsByIds(@Param("ids") Collection<UUID> ids);
+    List<ArticleDynamicCounts> findViewCountsByIds(@Param("ids") Collection<UUID> ids);
 }
