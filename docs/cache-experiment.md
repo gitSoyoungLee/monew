@@ -516,6 +516,10 @@ GROUP BY c.article_id
 **적용 위치** (이 프로젝트에는 Flyway 같은 마이그레이션 도구가 없다)
 - `src/main/resources/schema.sql`: 신규·개발 환경용. comments 테이블 바로 뒤에 `CREATE INDEX idx_comments_article_id ON comments (article_id);`를 추가했다.
 - `monew/db/migration/V20261206__add_comments_article_id_index.sql`: 운영 DB(`sql.init.mode: never`)에 수동으로 적용하는 파일이다. `CREATE INDEX CONCURRENTLY IF NOT EXISTS`로 운영 중 쓰기를 막지 않는다.
+  - 일반 `CREATE INDEX`는 생성이 끝날 때까지 comments의 쓰기를 막는다. `CONCURRENTLY`는 쓰기를 막지 않는 대신 다음 주의점이 있다.
+  - 트랜잭션 블록 안에서 실행할 수 없다. `psql -1`로 실행하면 `cannot run inside a transaction block` 오류가 나는 것을 확인했다.
+  - 시작 시점에 열려 있던 트랜잭션이 끝날 때까지 기다린다. 테이블을 두 번 스캔하므로 배치 시간(매시 정각·10분)은 피한다.
+  - **도중에 실패하면 INVALID 인덱스가 남는다.** 이 상태에서 `IF NOT EXISTS`로 다시 실행하면 "already exists, skipping"과 함께 exit 0으로 끝나서 성공한 것처럼 보이는 것을 재현했다. 그래서 생성 뒤 `pg_index.indisvalid`를 검사해 INVALID면 오류로 끝나게 했다. 복구는 `DROP INDEX CONCURRENTLY` 후 재실행이다(재현·복구 모두 확인).
 
 ### 10.2 측정 조건
 
