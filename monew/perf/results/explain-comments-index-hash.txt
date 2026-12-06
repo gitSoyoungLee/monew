@@ -1,0 +1,54 @@
+===== B-tree (article_id)
+                                                                                                                                            
+--------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=0.42..230.45 rows=193 width=24) (actual time=0.062..0.691 rows=45 loops=1)
+   Group Key: article_id
+   Buffers: shared hit=201
+   ->  Index Scan using idx_comments_article_id on comments c  (cost=0.42..227.56 rows=193 width=32) (actual time=0.050..0.653 rows=147 loop
+         Filter: (NOT deleted)
+         Buffers: shared hit=201
+ Planning:
+   Buffers: shared hit=89
+ Planning Time: 0.516 ms
+ Execution Time: 0.748 ms
+(11 rows)
+
+-- FK CASCADE 형태 (단건 DELETE, 롤백)
+   ->  Index Scan using idx_comments_article_id on comments  (cost=0.42..8.49 rows=4 width=6) (actual time=0.022..0.022 
+ Execution Time: 0.588 ms
+NOTICE:  200회: 14.5 ms
+NOTICE:  200회: 13.1 ms
+NOTICE:  200회: 13.0 ms
+size 5128 kB
+===== Hash (article_id)
+                                                                                                                                            
+--------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=839.96..843.25 rows=188 width=24) (actual time=0.448..0.468 rows=45 loops=1)
+   Group Key: article_id
+   Buffers: shared hit=102
+   ->  Sort  (cost=839.96..840.43 rows=188 width=32) (actual time=0.443..0.448 rows=147 loops=1)
+         Sort Key: article_id
+         Sort Method: quicksort  Memory: 33kB
+         Buffers: shared hit=102
+         ->  Bitmap Heap Scan on comments c  (cost=197.67..832.86 rows=188 width=32) (actual time=0.205..0.406 rows=147 loops=1)
+               Filter: (NOT deleted)
+               Heap Blocks: exact=48
+               Buffers: shared hit=99
+               ->  Bitmap Index Scan on idx_comments_article_id_hash  (cost=0.00..197.50 rows=188 width=0) (actual time=0.190..0.191 rows=14
+                     Buffers: shared hit=51
+ Planning:
+   Buffers: shared hit=94
+ Planning Time: 0.332 ms
+ Execution Time: 0.508 ms
+(19 rows)
+
+-- FK CASCADE 형태 (단건 DELETE, 롤백)
+   ->  Bitmap Heap Scan on comments  (cost=4.03..19.74 rows=4 width=6) (actual time=0.015..0.016 rows=0 loops=1)
+         ->  Bitmap Index Scan on idx_comments_article_id_hash  (cost=0.00..4.03 rows=4 width=0) (actual time=0.013..0.0
+ Execution Time: 0.088 ms
+NOTICE:  200회: 11.8 ms
+NOTICE:  200회: 11.8 ms
+NOTICE:  200회: 12.1 ms
+size 8208 kB
+idx_comments_article_id
+comments_pkey

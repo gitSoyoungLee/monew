@@ -447,6 +447,16 @@
   - 인덱스로 늘어난 댓글 등록 쓰기 비용은 쿼리 시간 합 기준 차이가 측정되지 않았다(1.03 → 1.03 ms).
 - 결론: 인덱스가 먼저이고, 캐시는 인덱스로 안 되는 집계를 없애는 보완책이다.
 
+### Q6. 등호 조회만 하는데 왜 해시 인덱스가 아니라 B-tree인가?
+- 댓글 집계는 `article_id IN (...)` 등호 조회뿐이라, 이론상으로는 O(1)인 해시가 맞는 도구다. 그래서 같은 데이터에서 직접 비교했다(10.1절).
+- 결과
+  - 해시가 쿼리당 약 0.008 ms(0.068 → 0.060 ms) 빨랐다. 응답 시간 9.85 ms의 0.1% 수준이다.
+  - 인덱스 크기는 오히려 해시가 컸다(5.1 MB → 8.2 MB). 기사당 댓글이 여러 개라 키가 반복되고, B-tree는 PostgreSQL 13부터 중복 키를 한 번만 저장하기 때문이다.
+  - 해시는 순서가 없어 `GROUP BY` 앞에 Sort 단계가 추가되었다. B-tree는 정렬된 순서로 읽어 정렬이 필요 없었다.
+  - 해시 인덱스는 다중 컬럼·Index Only Scan을 지원하지 않아, 나중에 복합·커버링 인덱스로 확장할 수 없다.
+- 그래서 B-tree를 유지했다. 트리 깊이가 3 정도이고 페이지가 모두 메모리에 있으면 O(log n)과 O(1)의 차이는 마이크로초 단위다. 실제 선택은 데이터 분포(중복 키)와 쿼리 전체 플랜이 정했다.
+- 덧붙여, 처음 후보 비교에서는 해시를 빠뜨렸다. 질문을 받고 나서 측정으로 확인했다.
+
 ---
 
 ## 10. 후속 실험: 댓글 수 집계 인덱스 (`comments(article_id)`), 한 번의 실행 안에서 4가지 비교
@@ -478,6 +488,30 @@ GROUP BY c.article_id
 - 부분 인덱스(C)를 쓰지 않은 더 큰 이유가 있다. `comments.article_id` FK는 `ON DELETE CASCADE`라서, 기사를 하드 삭제하면 PostgreSQL이 **삭제된 댓글까지 포함해** `article_id`로 댓글을 찾는다. `WHERE deleted = false` 부분 인덱스는 이 조회에 쓰이지 않는다. 5장에서 FK 인덱스가 없어 기사 5만 건 DELETE가 11분 넘게 걸렸던 문제도 B가 함께 해결한다.
 - 커버링 인덱스(E)는 0.14 ms 더 빨랐지만 크기가 3.4배(5.1 MB → 17 MB)다. 요청당 0.14 ms를 위해 쓰기·저장 비용을 더 낼 이유는 작다고 판단했다.
 - **실수 기록:** 처음 비교할 때 D와 "VACUUM 후 B"는 `CREATE INDEX`와 `VACUUM`을 한 번의 `psql -c`로 보내는 바람에(VACUUM은 트랜잭션 블록 안에서 실행할 수 없어) 인덱스 생성까지 롤백되었다. 그 결과 Seq Scan이 나와 "인덱스를 안 쓴다"로 잘못 읽을 뻔했다. 명령을 나눠 다시 측정한 값이 위 표다.
+
+**B-tree 대신 해시 인덱스는? (사후 검토)**
+
+이 쿼리는 범위 탐색 없이 등호(`IN`)로만 찾는다. 그래서 "해시 인덱스가 더 맞지 않나?"라는 질문이 나왔다. 처음 후보 비교(A~E)에서는 B-tree만 다뤘으므로, 같은 데이터에서 인덱스 종류만 바꿔 추가로 측정했다. 원본: `monew/perf/results/explain-comments-index-hash.txt`.
+
+- 측정 방법
+  - 각 인덱스를 만든 뒤 `VACUUM ANALYZE` 하고, 같은 집계 쿼리의 `EXPLAIN (ANALYZE, BUFFERS)`를 5회 실행해 마지막 결과를 봤다.
+  - DB 안에서 같은 쿼리를 200회 반복 실행한 시간을 3번 쟀다(PL/pgSQL 루프, 서버 측 `clock_timestamp()` 차이).
+  - 이 측정은 위 A~E 표보다 나중에 한 실행이다. 집계 대상 행 수가 표와 달라(169행 → 147행) **표의 B 값과 직접 비교하지 않고**, 이 측정 안의 B-tree와 해시끼리만 비교한다.
+
+| | B-tree `(article_id)` | Hash `(article_id)` |
+|---|---|---|
+| 플랜 | Index Scan → GroupAggregate | Bitmap Index Scan → Bitmap Heap Scan → **Sort** → GroupAggregate |
+| EXPLAIN 실행 시간 | 0.75 ms | 0.51 ms |
+| 200회 반복 (3번) | 14.5 / 13.1 / 13.0 ms | 11.8 / 11.8 / 12.1 ms |
+| 1회당 (3번 평균 ÷ 200) | (14.5 + 13.1 + 13.0) / 3 / 200 = 0.068 ms | (11.8 + 11.8 + 12.1) / 3 / 200 = 0.060 ms |
+| 인덱스 크기 | **5.1 MB** | 8.2 MB |
+| FK CASCADE 형태 단건 DELETE | Index Scan 사용 | Bitmap Index Scan 사용 |
+
+- **속도:** 해시가 1회당 약 0.008 ms 빨랐다. 하지만 10.3절의 캐시 적중·인덱스 O 응답 시간(9.85 ms)과 비교하면 0.1% 수준이다. 해시 인덱스로 API 응답 시간은 측정하지 않았다.
+- **크기는 해시가 더 컸다 (5.1 MB → 8.2 MB).** 기사 하나에 댓글이 여러 개라 같은 키가 반복된다. B-tree는 PostgreSQL 13부터 반복되는 키를 한 번만 저장한다(deduplication). 해시는 행마다 해시 값을 저장한다.
+- **정렬된 순서를 잃는다.** B-tree는 `article_id` 순서로 행을 돌려주므로 `GROUP BY`를 정렬 없이 처리했다. 해시는 순서가 없어 Sort 단계가 추가되었다. 지금은 대상이 147행이라 비용이 작다.
+- **확장성이 없다.** 해시 인덱스는 다중 컬럼, UNIQUE, Index Only Scan을 지원하지 않는다. 나중에 `(article_id, deleted)`나 커버링 인덱스로 바꿀 여지가 사라진다.
+- **결론: B-tree를 유지했다.** 해시의 이론적 이점(O(1) 탐색)은 실제로는 쿼리당 0.01 ms 이하였다. 기사 50개 × 트리 깊이 3 정도의 페이지 읽기가 모두 메모리에서 끝나기 때문이다. 반면 크기와 확장성은 B-tree가 나았다. "등호 조회니까 해시"라는 이론보다, 데이터 분포(중복 키)와 쿼리 전체 플랜(GROUP BY 정렬)이 결과를 정했다.
 
 **적용 위치** (이 프로젝트에는 Flyway 같은 마이그레이션 도구가 없다)
 - `src/main/resources/schema.sql`: 신규·개발 환경용. comments 테이블 바로 뒤에 `CREATE INDEX idx_comments_article_id ON comments (article_id);`를 추가했다.
@@ -588,6 +622,7 @@ GROUP BY c.article_id
 - `monew/perf/results/results-v1-merged-query.json`: 통합 쿼리 버전 (2.1절 변경 이력)
 - `monew/perf/results/results-comment-index.json`: 댓글 인덱스 4가지 비교 + 쓰기 비용 (10장, `--matrix`)
 - `monew/perf/results/explain-comments-index.txt`: 댓글 집계 쿼리의 인덱스 후보별 EXPLAIN (10.1절)
+- `monew/perf/results/explain-comments-index-hash.txt`: B-tree vs 해시 인덱스 비교 (10.1절, Q6)
 - `monew/perf/results/run-*.log`: 라운드별 콘솔 출력
 - **재현 방법:**
   1. `docker compose up -d`
