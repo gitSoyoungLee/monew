@@ -117,6 +117,10 @@ CREATE TABLE comments
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     FOREIGN KEY (article_id) REFERENCES articles (id) ON DELETE CASCADE
 );
+-- 기사별 댓글 수 집계(WHERE article_id IN (...) AND deleted = false GROUP BY article_id)와
+-- 기사 하드 삭제 시 ON DELETE CASCADE 가 comments 를 article_id 로 찾을 때 사용.
+-- deleted 조건을 넣은 부분 인덱스로 만들지 않은 이유: CASCADE 는 삭제된 댓글도 찾아야 함 (docs/cache-experiment.md 10장)
+CREATE INDEX idx_comments_article_id ON comments (article_id);
 
 CREATE TABLE comment_likes
 (

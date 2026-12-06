@@ -27,6 +27,8 @@ def summarize(scn):
 
 def main(path):
     data = json.load(open(path))
+    if data.get("mode") == "matrix":
+        return matrix(data)
     print("env:", json.dumps(data["env"], ensure_ascii=False))
     for n, res in data["sizes"].items():
         print("\n### n = %s\n" % n)
@@ -73,6 +75,64 @@ def main(path):
                           b["label"], fmean(base), len(base),
                           statistics.quantiles(base, n=20)[-1], fmean(dur), len(dur), q[-1],
                           max(dur), b["rows"], b["writer_seconds"]))
+
+
+def matrix(data):
+    """results-comment-index.json (measure.py --matrix) -> 표"""
+    print("env:", json.dumps(data["env"], ensure_ascii=False), "n =", data["n"])
+    for p in data["passes"]:
+        print("\n### pass = %s (상태 순서: %s)\n" % (p["name"], " -> ".join(p["states"])))
+        print("| 시나리오 | 응답 시간(클라이언트) | 컨트롤러 실행 시간(AOP) | 쿼리 횟수(AOP) | 쿼리 실행 시간 합(AOP) |")
+        print("|---|---:|---:|---:|---:|")
+        sums = {}
+        for cache_key, cache_label in (("no_cache", "캐시 X"), ("redis_hit", "캐시 적중")):
+            for idx_key, idx_label in (("no_index", "인덱스 X"), ("index", "인덱스 O")):
+                s = summarize(p["states"][idx_key][cache_key])
+                sums[(cache_key, idx_key)] = s
+                print("| %s, %s | %.2f ms | %.2f ms | %s회 | %.2f ms |" % (
+                    cache_label, idx_label, s["client_ms"], s["elapsed_ms"],
+                    "/".join(map(str, s["query_count"])), s["query_ms"]))
+        print("\n라운드별 10회 평균 (client / elapsed / query_ms):")
+        for (c, i), s in sums.items():
+            print("- %s/%s: %s / %s / %s" % (c, i,
+                  ", ".join("%.2f" % x for x in s["client_ms_rounds"]),
+                  ", ".join("%.2f" % x for x in s["elapsed_ms_rounds"]),
+                  ", ".join("%.2f" % x for x in s["query_ms_rounds"])))
+        base = sums[("no_cache", "no_index")]
+        for key, label in (("client_ms", "응답 시간"), ("query_ms", "쿼리 실행 시간 합")):
+            for target in (("redis_hit", "no_index"), ("no_cache", "index"), ("redis_hit", "index")):
+                t = sums[target]
+                print("- %s 개선률 (캐시X/인덱스X -> %s/%s) = (%.2f - %.2f) / %.2f × 100 = %.1f%%" % (
+                    label, target[0], target[1], base[key], t[key], base[key],
+                    (base[key] - t[key]) / base[key] * 100))
+        for idx_key in ("no_index", "index"):
+            st = p["states"][idx_key]
+            print("- %s: indexes=%s rows(articles/comments/views)=%s" % (idx_key, st["indexes"], st["rows"]))
+        if "comment_write" in p["states"]["no_index"]:
+            print("\n댓글 등록 (POST /api/comments, 캐시 미적용 앱):\n")
+            print("| 인덱스 | 응답 시간(클라이언트) | 컨트롤러 실행 시간(AOP) | 쿼리 횟수(AOP) | 쿼리 실행 시간 합(AOP) | DB 단독 1만 건 INSERT (5회) |")
+            print("|---|---:|---:|---:|---:|---|")
+            w = {}
+            for idx_key in ("no_index", "index"):
+                st = p["states"][idx_key]
+                s = summarize(st["comment_write"])
+                w[idx_key] = s
+                b = st["bulk_insert"]["ms"]
+                print("| %s | %.2f ms | %.2f ms | %s회 | %.2f ms | %s ms (중앙값 %.1f) |" % (
+                    idx_key, s["client_ms"], s["elapsed_ms"], "/".join(map(str, s["query_count"])),
+                    s["query_ms"], ", ".join("%.1f" % x for x in b), statistics.median(b)))
+            for idx_key in ("no_index", "index"):
+                s = w[idx_key]
+                print("- %s rounds: %s / %s / %s" % (idx_key,
+                      ", ".join("%.2f" % x for x in s["client_ms_rounds"]),
+                      ", ".join("%.2f" % x for x in s["elapsed_ms_rounds"]),
+                      ", ".join("%.2f" % x for x in s["query_ms_rounds"])))
+            for key in ("client_ms", "query_ms"):
+                a, b = w["no_index"][key], w["index"][key]
+                print("- 쓰기 %s 변화 = (%.2f - %.2f) / %.2f × 100 = %+.1f%%" % (key, b, a, a, (b - a) / a * 100))
+            a = statistics.median(p["states"]["no_index"]["bulk_insert"]["ms"])
+            b = statistics.median(p["states"]["index"]["bulk_insert"]["ms"])
+            print("- 벌크 INSERT 변화 = (%.1f - %.1f) / %.1f × 100 = %+.1f%%" % (b, a, a, (b - a) / a * 100))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,44 @@
+== matrix n=100000
+100000|300000|199804|1000
+-- pass=forward state=no_index
+  indexes: articles_pkey,articles_source_url_key,comments_pkey
+  no-cache/no_index            round 1: client 47.53ms elapsed 43.88ms queries [5] query_ms 40.39
+  no-cache/no_index            round 2: client 39.04ms elapsed 35.99ms queries [5] query_ms 33.02
+  no-cache/no_index            round 3: client 40.70ms elapsed 37.85ms queries [5] query_ms 35.16
+  comment-write no_index       round 1: client 4.58ms elapsed 3.04ms queries [3] query_ms 1.03
+  comment-write no_index       round 2: client 3.81ms elapsed 2.51ms queries [3] query_ms 0.81
+  comment-write no_index       round 3: client 3.92ms elapsed 2.76ms queries [3] query_ms 1.11
+  bulk-insert no_index 10000 rows x5: 179.4, 164.2, 173.3, 157.9, 186.8 ms
+  redis-hit/no_index           round 1: client 19.85ms elapsed 17.12ms queries [4] query_ms 12.76
+  redis-hit/no_index           round 2: client 18.50ms elapsed 15.99ms queries [4] query_ms 11.94
+  redis-hit/no_index           round 3: client 20.32ms elapsed 17.76ms queries [4] query_ms 13.85
+-- pass=forward state=index
+  indexes: articles_pkey,articles_source_url_key,comments_pkey,idx_comments_article_id
+  no-cache/index               round 1: client 41.07ms elapsed 36.85ms queries [5] query_ms 32.43
+  no-cache/index               round 2: client 32.20ms elapsed 28.93ms queries [5] query_ms 25.51
+  no-cache/index               round 3: client 32.66ms elapsed 29.28ms queries [5] query_ms 25.93
+  comment-write index          round 1: client 4.81ms elapsed 3.14ms queries [3] query_ms 1.03
+  comment-write index          round 2: client 4.99ms elapsed 3.36ms queries [3] query_ms 1.04
+  comment-write index          round 3: client 4.44ms elapsed 2.74ms queries [3] query_ms 0.93
+  bulk-insert index    10000 rows x5: 168.1, 168.1, 179.0, 170.1, 170.1 ms
+  redis-hit/index              round 1: client 8.82ms elapsed 6.11ms queries [4] query_ms 1.69
+  redis-hit/index              round 2: client 12.62ms elapsed 9.04ms queries [4] query_ms 2.94
+  redis-hit/index              round 3: client 9.85ms elapsed 6.75ms queries [4] query_ms 2.01
+-- pass=reverse state=index
+  indexes: articles_pkey,articles_source_url_key,comments_pkey,idx_comments_article_id
+  no-cache/index               round 1: client 28.90ms elapsed 26.50ms queries [5] query_ms 23.59
+  no-cache/index               round 2: client 27.90ms elapsed 25.29ms queries [5] query_ms 22.66
+  no-cache/index               round 3: client 30.09ms elapsed 25.36ms queries [5] query_ms 22.61
+  redis-hit/index              round 1: client 7.72ms elapsed 5.23ms queries [4] query_ms 1.38
+  redis-hit/index              round 2: client 8.69ms elapsed 5.94ms queries [4] query_ms 1.83
+  redis-hit/index              round 3: client 8.93ms elapsed 6.40ms queries [4] query_ms 2.25
+-- pass=reverse state=no_index
+  indexes: articles_pkey,articles_source_url_key,comments_pkey
+  no-cache/no_index            round 1: client 47.24ms elapsed 43.38ms queries [5] query_ms 39.36
+  no-cache/no_index            round 2: client 49.74ms elapsed 45.70ms queries [5] query_ms 41.65
+  no-cache/no_index            round 3: client 48.18ms elapsed 44.43ms queries [5] query_ms 40.80
+  redis-hit/no_index           round 1: client 21.57ms elapsed 18.45ms queries [4] query_ms 13.76
+  redis-hit/no_index           round 2: client 16.79ms elapsed 14.64ms queries [4] query_ms 11.09
+  redis-hit/no_index           round 3: client 15.17ms elapsed 13.24ms queries [4] query_ms 10.40
+  indexes: articles_pkey,articles_source_url_key,comments_pkey,idx_comments_article_id
+saved /home/user/monew/monew/perf/results/results-comment-index.json

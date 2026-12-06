@@ -258,10 +258,153 @@ def batch_concurrency(app, client, label, rows_per_chunk=1000, chunks=50):
             "writer_seconds": writer_time["s"], "rows": rows_per_chunk * chunks}
 
 
+ANY_STAT_RE = re.compile(r"Query Statistics: URL = (\S+ \S+),\s+Query Count = (\d+), "
+                         r"Query Time = ([\d.]+)\(ms\), Elapsed = ([\d.]+)\(ms\)")
+COMMENT_INDEX = "idx_comments_article_id"
+WRITE_MARK = "perf-write-"
+
+
+def set_comment_index(on):
+    """댓글 집계 인덱스만 켜고 끈다. 기사 정렬 인덱스(idx_articles_published)는 이 실험 범위 밖이라 항상 없음."""
+    psql("DROP INDEX IF EXISTS idx_articles_published; DROP INDEX IF EXISTS idx_comments_article;")
+    if on:
+        psql("CREATE INDEX IF NOT EXISTS %s ON comments (article_id);" % COMMENT_INDEX)
+    else:
+        psql("DROP INDEX IF EXISTS %s;" % COMMENT_INDEX)
+    psql("VACUUM ANALYZE comments;")
+    psql("VACUUM ANALYZE articles;")
+    idx = psql("SELECT string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes "
+               "WHERE tablename IN ('articles', 'comments');").strip()
+    print("  indexes: %s" % idx, flush=True)
+    return idx
+
+
+def post_comment(app, conn, user_id, article_id, seq):
+    body = json.dumps({"articleId": article_id, "userId": user_id,
+                       "content": WRITE_MARK + str(seq)})
+    t0 = time.perf_counter_ns()
+    conn.request("POST", "/api/comments", body=body,
+                 headers={"Monew-Request-User-Id": user_id, "Content-Type": "application/json"})
+    resp = conn.getresponse()
+    data = resp.read()
+    t1 = time.perf_counter_ns()
+    if resp.status not in (200, 201):
+        raise RuntimeError("comment status %d %s" % (resp.status, data[:300]))
+    stat = None
+    deadline = time.time() + 5
+    while stat is None and time.time() < deadline:
+        for line in app.new_lines():
+            m = ANY_STAT_RE.search(line)
+            if m and m.group(1) == "POST /api/comments":
+                stat = m
+        if stat is None:
+            time.sleep(0.01)
+    if stat is None:
+        raise RuntimeError("AOP log line for POST /api/comments not found")
+    return {"client_ms": (t1 - t0) / 1e6, "elapsed_ms": float(stat.group(4)),
+            "query_count": int(stat.group(2)), "query_ms": float(stat.group(3))}
+
+
+def comment_write(app, user_id, article_ids, label):
+    """댓글 등록 API(POST /api/comments) 쓰기 시간. 목록 측정과 같은 워밍업/라운드 구성.
+    대상 기사는 고정된 목록을 순환한다(두 인덱스 상태에서 동일). 끝나면 등록한 댓글을 지운다."""
+    conn = http.client.HTTPConnection("localhost", PORT, timeout=60)
+    seq = 0
+    rounds = []
+    for r in range(ROUNDS):
+        for _ in range(WARMUP_FIRST if r == 0 else WARMUP):
+            post_comment(app, conn, user_id, article_ids[seq % len(article_ids)], seq)
+            seq += 1
+        samples = []
+        for _ in range(MEASURE):
+            samples.append(post_comment(app, conn, user_id, article_ids[seq % len(article_ids)], seq))
+            seq += 1
+        rounds.append(samples)
+        print("  %-28s round %d: client %.2fms elapsed %.2fms queries %s query_ms %.2f" % (
+            "comment-write " + label, r + 1, mean(samples, "client_ms"), mean(samples, "elapsed_ms"),
+            sorted({s["query_count"] for s in samples}), mean(samples, "query_ms")), flush=True)
+    return {"name": "comment_write_" + label, "rounds": rounds, "posted": seq}
+
+
+def bulk_comment_insert(user_id, label, rows=10000, repeat=5):
+    """DB 단독 쓰기 비용: 댓글 rows건을 한 트랜잭션으로 INSERT 하는 시간(서버 측 clock_timestamp 차이)."""
+    times = []
+    for i in range(repeat):
+        out = psql(
+            "BEGIN;"
+            "CREATE TEMP TABLE IF NOT EXISTS t0 (v timestamptz); TRUNCATE t0;"
+            # 대상 기사 목록은 시간 측정 전에 만든다 (배열 원소 접근은 행마다 배열 전체를 풀어 느려서 조인으로)
+            "CREATE TEMP TABLE IF NOT EXISTS ids AS SELECT row_number() OVER (ORDER BY id) AS rn, id FROM articles;"
+            "INSERT INTO t0 VALUES (clock_timestamp());"
+            "INSERT INTO comments (id, user_id, article_id, content, like_count, deleted, created_at, updated_at) "
+            "SELECT gen_random_uuid(), '%s', ids.id, '%s' || g, 0, false, now(), now() "
+            "FROM generate_series(1, %d) g JOIN ids ON ids.rn = 1 + (g * 7919) %% 100000;"
+            "SELECT extract(epoch FROM clock_timestamp() - v) * 1000 FROM t0;"
+            "COMMIT;" % (user_id, WRITE_MARK + "bulk-", rows))
+        ms = float(out.strip().splitlines()[-1])
+        times.append(ms)
+        psql("DELETE FROM comments WHERE content LIKE '%s%%';" % WRITE_MARK)
+        psql("VACUUM ANALYZE comments;")
+    print("  bulk-insert %-8s %d rows x%d: %s ms" % (label, rows, repeat,
+                                                     ", ".join("%.1f" % t for t in times)), flush=True)
+    return {"label": label, "rows": rows, "ms": times}
+
+
+def run_matrix(args):
+    """댓글 인덱스 실험: 한 번의 실행 안에서 {캐시 X/적중} x {인덱스 X/O} 4가지를 같은 데이터로 측정.
+    순서 편향 확인을 위해 정방향(X -> O) 다음 역방향(O -> X)을 한 번 더 돈다."""
+    n = args.sizes[0]
+    results = {"env": env_info(), "mode": "matrix", "n": n, "passes": []}
+    print("== matrix n=%d" % n, flush=True)
+    print(psql(open(os.path.join(ROOT, "perf", "seed.sql")).read(), "n=%d" % n).strip(), flush=True)
+    user_id = psql("SELECT id FROM users WHERE nickname = 'user1';").strip()
+    write_articles = psql("SELECT id FROM articles ORDER BY md5(id::text) LIMIT 200;").split()
+    fingerprint_sql = ("SELECT (SELECT count(*) FROM articles) || '/' || (SELECT count(*) FROM comments) "
+                       "|| '/' || (SELECT count(*) FROM article_views);")
+
+    for pass_name, order in (("forward", (False, True)), ("reverse", (True, False))):
+        p = {"name": pass_name, "states": {}}
+        for idx_on in order:
+            key = "index" if idx_on else "no_index"
+            print("-- pass=%s state=%s" % (pass_name, key), flush=True)
+            st = {"indexes": set_comment_index(idx_on), "rows": psql(fingerprint_sql).strip()}
+
+            app = App("none", os.path.join(args.out, "app-matrix-%s-%s-none.log" % (pass_name, key)))
+            app.start()
+            try:
+                st["no_cache"] = scenario(app, Client(user_id), "no-cache/" + key)
+                if pass_name == "forward":
+                    st["comment_write"] = comment_write(app, user_id, write_articles, key)
+            finally:
+                app.stop()
+            if pass_name == "forward":
+                psql("DELETE FROM comments WHERE content LIKE '%s%%';" % WRITE_MARK)
+                psql("VACUUM ANALYZE comments;")
+                st["bulk_insert"] = bulk_comment_insert(user_id, key)
+
+            redis_cli("FLUSHALL")
+            app = App("redis", os.path.join(args.out, "app-matrix-%s-%s-redis.log" % (pass_name, key)))
+            app.start()
+            try:
+                st["redis_hit"] = scenario(app, Client(user_id), "redis-hit/" + key, expect_cache="HIT")
+            finally:
+                app.stop()
+            p["states"][key] = st
+        results["passes"].append(p)
+
+    set_comment_index(True)  # schema.sql 과 같은 최종 상태로 둔다
+    path = os.path.join(args.out, "results-comment-index.json")
+    with open(path, "w") as f:
+        json.dump(results, f, ensure_ascii=False, indent=1)
+    print("saved", path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sizes", nargs="+", type=int, default=[10000, 100000])
     ap.add_argument("--out", default=os.path.join(ROOT, "perf", "results"))
+    ap.add_argument("--matrix", action="store_true",
+                    help="댓글 인덱스 실험: 한 실행 안에서 캐시 X/적중 x 인덱스 X/O (--sizes 첫 값만 사용)")
     ap.add_argument("--with-index", action="store_true",
                     help="보조 실험: 정렬/댓글 인덱스를 추가한 상태에서 측정")
     args = ap.parse_args()
@@ -274,6 +417,10 @@ def main():
     if psql("SELECT to_regclass('batch_job_instance') IS NULL;").strip() == "t":
         with open(os.path.join(ROOT, "src", "test", "resources", "schema-batch-postgres.sql")) as f:
             psql(f.read())
+
+    if args.matrix:
+        run_matrix(args)
+        return
 
     results = {"env": env_info(), "sizes": {}}
     seed = open(os.path.join(ROOT, "perf", "seed.sql")).read()
@@ -290,7 +437,8 @@ def main():
                  "ANALYZE;")
         else:
             psql("DROP INDEX IF EXISTS idx_articles_published; "
-                 "DROP INDEX IF EXISTS idx_comments_article; ANALYZE;")
+                 "DROP INDEX IF EXISTS idx_comments_article; "
+                 "DROP INDEX IF EXISTS idx_comments_article_id; ANALYZE;")
 
         # 1) 캐시 미적용
         app = App("none", os.path.join(args.out, "app-none-%d.log" % n))
