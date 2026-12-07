@@ -1,0 +1,19 @@
+[clients] mode=sse users=1000 expected=5000
+[clients] t=1s received=0/5000 pollReq=580 pollErr=0 sseConn=580 sseErr=0
+[clients] t=2s received=0/5000 pollReq=998 pollErr=0 sseConn=998 sseErr=0
+[clients] t=3s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=4s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=5s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=6s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=7s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=8s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=9s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=10s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=11s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=12s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=13s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=14s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=15s received=0/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=16s received=2000/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] t=17s received=5000/5000 pollReq=1000 pollErr=0 sseConn=1000 sseErr=0
+[clients] finished(done) received=5000 pollRequests=1000 (57.6/s) pollErrors=0 sseConnects=1000 sseErrors=0 → /home/user/monew/perf/results/after-sse-250k-run2/received.csv

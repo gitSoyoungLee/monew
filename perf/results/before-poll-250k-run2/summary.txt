@@ -1,0 +1,36 @@
+DROP TABLE
+SELECT 5000
+=== 알림 전달 지연 (ms): 원인(기사 저장) → 클라이언트 수신 ===
+ samples | avg_ms | p50_ms | p95_ms | p99_ms | max_ms 
+---------+--------+--------+--------+--------+--------
+    5000 |  46171 |  46343 |  50552 |  50974 |  51031
+(1 row)
+
+=== 참고: 원인 → 알림 row 생성 (ms) ===
+ p50_ms | p95_ms | max_ms 
+--------+--------+--------
+   3870 |   4333 |   4374
+(1 row)
+
+=== 전체 알림 수 / (사용자, 관심사) 중복 ===
+ total_notifications | duplicated_user_interest_pairs 
+---------------------+--------------------------------
+              250000 |                              0
+(1 row)
+
+=== 배치 Job 소요 시간 ===
+ job_execution_id |  status   | seconds 
+------------------+-----------+---------
+                1 | COMPLETED |   41.54
+(1 row)
+
+ calls  | total_ms |                                           query                                            
+--------+----------+--------------------------------------------------------------------------------------------
+ 250000 |     6748 | insert into notifications (confirmed,content,created_at,resource_id,resource_type,updated_
+   6716 |    35116 | select count(n1_0.id) from notifications n1_0 where n1_0.user_id=$1 and n1_0.confirmed=$2
+   6632 |    36272 | select n1_0.id,n1_0.confirmed,n1_0.content,n1_0.created_at,n1_0.resource_id,n1_0.resource_
+     84 |        2 | select n1_0.id,n1_0.confirmed,n1_0.content,n1_0.created_at,n1_0.resource_id,n1_0.resource_
+      1 |      759 | CREATE TABLE perf_latency AS SELECT r.notification_id, r.user_id, to_timestamp(r.received_
+      1 |      143 | SELECT (SELECT count(*) FROM notifications) AS total_notifications, (SELECT count(*) FROM 
+(6 rows)
+
