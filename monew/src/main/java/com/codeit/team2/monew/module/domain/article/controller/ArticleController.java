@@ -2,6 +2,7 @@ package com.codeit.team2.monew.module.domain.article.controller;
 
 
 import com.codeit.team2.monew.module.domain.article.controller.docs.ArticleControllerDocs;
+import com.codeit.team2.monew.module.domain.article.dto.ArticleDto;
 import com.codeit.team2.monew.module.domain.article.dto.ArticleViewDto;
 import com.codeit.team2.monew.module.domain.article.dto.CursorPageResponseArticleDto;
 import com.codeit.team2.monew.module.domain.article.dto.request.ArticleSourceIn;
@@ -37,6 +38,12 @@ public class ArticleController implements ArticleControllerDocs {
         @RequestHeader("Monew-Request-User-Id") UUID userId) {
         ArticleViewDto dto = articleService.createUserArticleView(userId, articleId);
         return ResponseEntity.ok(dto);
+    }
+
+    @GetMapping("/{articleId}")
+    public ResponseEntity<ArticleDto> findById(@PathVariable UUID articleId,
+        @RequestHeader("Monew-Request-User-Id") UUID userId) {
+        return ResponseEntity.ok(articleService.findById(userId, articleId));
     }
 
     @DeleteMapping("/{articleId}")

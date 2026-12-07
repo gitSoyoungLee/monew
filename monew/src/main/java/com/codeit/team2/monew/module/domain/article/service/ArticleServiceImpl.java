@@ -67,6 +67,18 @@ public class ArticleServiceImpl implements ArticleService {
         return articleMapper.toResponseDto(article, articleView, userId, 0);
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public ArticleDto findById(UUID userId, UUID articleId) {
+        Article article = getArticleOrThrow(articleId);
+        long commentCount = commentRepository.countByArticleIds(List.of(articleId)).stream()
+            .findFirst()
+            .map(row -> (Long) row[1])
+            .orElse(0L);
+        boolean viewedByMe = articleViewRepository.existsByUserIdAndArticleId(userId, articleId);
+        return articleMapper.toDto(article, commentCount, viewedByMe);
+    }
+
     @Override
     public void softDelete(UUID articleId) {
         Article article = getArticleOrThrow(articleId);
