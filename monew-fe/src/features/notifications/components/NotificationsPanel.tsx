@@ -1,22 +1,17 @@
 import NotificationsCardList from "@/features/notifications/components/NotificationsCardList";
 import EmptyState from "@/shared/components/EmptyState";
 import { useNotifications } from "@/features/notifications/hooks/useNotifications";
-import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import closeIconUrl from "@/assets/icons/close-primary-24.svg";
 import Skeleton from "@/shared/components/Skeleton";
 import { useEffect, useRef } from "react";
 
 type NotificationsPanelProps = {
   onClose?: () => void;
-  pageSize?: number;
 };
 
 export default function NotificationsPanel({
   onClose,
-  pageSize = 20,
 }: NotificationsPanelProps) {
-  const { userId } = useAuthInfo();
-
   const {
     items,
     total,
@@ -26,10 +21,7 @@ export default function NotificationsPanel({
     fetchMore,
     error,
     loading,
-  } = useNotifications({
-    userId,
-    pageSize,
-  });
+  } = useNotifications();
 
   const observerRef = useRef<IntersectionObserver>(null);
   const lastItemRef = useRef<HTMLLIElement>(null);

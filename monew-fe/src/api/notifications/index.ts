@@ -1,5 +1,6 @@
 import { http } from "@/shared/lib/http";
 import type * as T from "@/api/notifications/types";
+import { normalizeNotification } from "@/api/notifications/types";
 import type { UserId, NotificationId } from "@/types/ids";
 
 /* 알림 목록 조회 */
@@ -14,7 +15,7 @@ export async function getNotifications(
       headers: { "Monew-Request-User-ID": requestUserId },
     },
   );
-  return data;
+  return { ...data, content: data.content.map(normalizeNotification) };
 }
 
 /* 전체 알림 확인 */

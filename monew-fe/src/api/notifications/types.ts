@@ -27,3 +27,15 @@ export type GetNotificationsResponse = {
   totalElements: number;
   hasNext: boolean;
 };
+
+/* 서버 enum(INTEREST/COMMENT)을 화면에서 쓰는 소문자로 맞춥니다 */
+export function normalizeNotification(
+  item: NotificationsItem,
+): NotificationsItem {
+  return {
+    ...item,
+    resourceType: String(
+      item.resourceType,
+    ).toLowerCase() as NotificationsItem["resourceType"],
+  };
+}
