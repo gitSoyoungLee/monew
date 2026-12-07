@@ -1,0 +1,5 @@
+# 측정 원본(대용량)은 커밋하지 않고 요약만 남긴다
+results/**/received.csv
+results/**/users.txt
+results/**/app.log
+results/**/logs/
