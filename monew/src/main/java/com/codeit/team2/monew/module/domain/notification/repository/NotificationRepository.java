@@ -12,12 +12,14 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     NotificationCustomRepository {
 
     @Modifying
-    @Query("UPDATE Notification n SET n.confirmed = true WHERE n.user.id = :userId AND n.confirmed = false")
-    int confirmAllByUserId(@Param("userId") UUID userId);
+    @Query("UPDATE Notification n SET n.confirmed = true, n.updatedAt = :confirmedAt "
+        + "WHERE n.user.id = :userId AND n.confirmed = false")
+    int confirmAllByUserId(@Param("userId") UUID userId, @Param("confirmedAt") Instant confirmedAt);
 
     @Modifying
-    @Query("DELETE FROM Notification n WHERE n.confirmed = true AND n.createdAt < :time")
-    int deleteByConfirmedIsTrueAndCreatedAtBefore(@Param("time") Instant time);
+    // 확인한 지(updatedAt = 확인 시각) 일정 기간이 지난 알림 삭제
+    @Query("DELETE FROM Notification n WHERE n.confirmed = true AND n.updatedAt < :time")
+    int deleteByConfirmedIsTrueAndUpdatedAtBefore(@Param("time") Instant time);
 
     @Query("SELECT COUNT(n) FROM Notification  n WHERE n.user.id"
         + "=:userId AND n.confirmed = false ")

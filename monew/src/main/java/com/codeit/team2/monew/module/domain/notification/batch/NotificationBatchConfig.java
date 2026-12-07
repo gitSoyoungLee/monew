@@ -42,7 +42,7 @@ public class NotificationBatchConfig {
     public Tasklet deleteNotificationTasklet(NotificationRepository notificationRepository) {
         return (contribution, chunkContext) -> {
             Instant oneWeekAgo = Instant.now().minus(7, ChronoUnit.DAYS);
-            int deletedCount = notificationRepository.deleteByConfirmedIsTrueAndCreatedAtBefore(
+            int deletedCount = notificationRepository.deleteByConfirmedIsTrueAndUpdatedAtBefore(
                 oneWeekAgo);
             log.info("Batch Completed: Confirmed and old notifications deleted: count = {}",
                 deletedCount);

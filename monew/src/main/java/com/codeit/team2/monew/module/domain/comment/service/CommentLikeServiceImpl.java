@@ -11,7 +11,7 @@ import com.codeit.team2.monew.module.domain.comment.exception.CommentNotFoundExc
 import com.codeit.team2.monew.module.domain.comment.mapper.CommentMapper;
 import com.codeit.team2.monew.module.domain.comment.repository.CommentLikeRepository;
 import com.codeit.team2.monew.module.domain.comment.repository.CommentRepository;
-import com.codeit.team2.monew.module.domain.notification.service.NotificationService;
+import com.codeit.team2.monew.module.domain.notification.event.CommentLikedEvent;
 import com.codeit.team2.monew.module.domain.user.entity.User;
 import com.codeit.team2.monew.module.domain.user.exception.UserNotFoundException;
 import com.codeit.team2.monew.module.domain.user.repository.UserRepository;
@@ -31,7 +31,6 @@ public class CommentLikeServiceImpl implements CommentLikeService {
     private final CommentRepository commentRepository;
     private final CommentLikeRepository commentLikeRepository;
     private final UserRepository userRepository;
-    private final NotificationService notificationService;
     private final ApplicationEventPublisher publisher;
     private final CommentMapper commentMapper;
 
@@ -58,13 +57,14 @@ public class CommentLikeServiceImpl implements CommentLikeService {
         CommentLike commentLike = CommentLike.create(comment, user);
         comment.incrementLikeCount();
 
-        // 알림 생성
-        notificationService.createCommentNotification(comment, comment.getUser(), user);
+        commentLikeRepository.save(commentLike);
 
         // 댓글 좋아요 이벤트 발행
         publisher.publishEvent(new CommentLikeRegisterEvent(commentLike));
 
-        commentLikeRepository.save(commentLike);
+        // 알림은 좋아요가 커밋된 뒤 비동기로 생성된다 (NotificationEventListener)
+        publisher.publishEvent(new CommentLikedEvent(
+            comment.getId(), comment.getUser().getId(), user.getId(), user.getNickname()));
 
         return commentMapper.toDto(commentLike);
     }

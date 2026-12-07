@@ -103,6 +103,8 @@ CREATE TABLE subscriptions
     FOREIGN KEY (interest_id) REFERENCES interests (id) ON DELETE CASCADE,
     UNIQUE (user_id, interest_id)
 );
+-- 관심사 구독자 조회 (관심사 알림 팬아웃)
+CREATE INDEX idx_subscriptions_interest ON subscriptions (interest_id);
 
 CREATE TABLE comments
 (
@@ -143,6 +145,10 @@ CREATE TABLE notifications
     updated_at    TIMESTAMP WITH TIME ZONE NULL,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+-- 미확인 알림 목록 조회 (user_id + confirmed=false + created_at 커서)
+CREATE INDEX idx_notifications_user_unconfirmed ON notifications (user_id, created_at, id) WHERE confirmed = false;
+-- 확인 후 일정 기간이 지난 알림 삭제 배치
+CREATE INDEX idx_notifications_confirmed_updated ON notifications (updated_at) WHERE confirmed = true;
 
 
 CREATE TABLE dummy_articles

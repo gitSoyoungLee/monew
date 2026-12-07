@@ -14,7 +14,7 @@ import com.codeit.team2.monew.module.domain.comment.exception.CommentNotFoundExc
 import com.codeit.team2.monew.module.domain.comment.mapper.CommentMapper;
 import com.codeit.team2.monew.module.domain.comment.repository.CommentLikeRepository;
 import com.codeit.team2.monew.module.domain.comment.repository.CommentRepository;
-import com.codeit.team2.monew.module.domain.notification.service.NotificationService;
+import com.codeit.team2.monew.module.domain.notification.event.CommentLikedEvent;
 import com.codeit.team2.monew.module.domain.user.entity.User;
 import com.codeit.team2.monew.module.domain.user.exception.UserNotFoundException;
 import com.codeit.team2.monew.module.domain.user.repository.UserRepository;
@@ -45,8 +45,6 @@ class CommentLikeServiceImplTest {
 
     @Mock
     private CommentMapper commentMapper;
-    @Mock
-    private NotificationService notificationService;
 
     @Spy
     private ApplicationEventPublisher publisher;
@@ -81,6 +79,13 @@ class CommentLikeServiceImplTest {
         when(commentLikeRepository.existsByCommentIdAndUserId(commentId, userId)).thenReturn(false);
         when(commentLikeRepository.save(any(CommentLike.class))).thenReturn(commentLike);
         when(commentMapper.toDto(any(CommentLike.class))).thenReturn(commentLikeDto);
+        User author = mock(User.class);
+        UUID authorId = UUID.randomUUID();
+        when(author.getId()).thenReturn(authorId);
+        when(comment.getId()).thenReturn(commentId);
+        when(comment.getUser()).thenReturn(author);
+        when(user.getId()).thenReturn(userId);
+        when(user.getNickname()).thenReturn("영희");
 
         // when
         CommentLikeDto result = commentLikeService.like(commentId, userId);
@@ -90,6 +95,9 @@ class CommentLikeServiceImplTest {
         verify(commentLikeRepository).existsByCommentIdAndUserId(commentId, userId);
         verify(commentLikeRepository).save(any(CommentLike.class));
         verify(comment).incrementLikeCount();
+        // 알림은 직접 만들지 않고, 커밋 후 처리될 이벤트만 발행한다
+        verify(publisher).publishEvent(
+            new CommentLikedEvent(commentId, authorId, userId, "영희"));
     }
 
     @Test

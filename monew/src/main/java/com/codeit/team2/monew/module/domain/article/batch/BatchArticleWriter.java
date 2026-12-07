@@ -4,7 +4,7 @@ import com.codeit.team2.monew.module.domain.article.dto.ArticleInterestCreateCom
 import com.codeit.team2.monew.module.domain.article.entity.Article;
 import com.codeit.team2.monew.module.domain.article.repository.ArticleRepository;
 import com.codeit.team2.monew.module.domain.interest.entity.Interest;
-import com.codeit.team2.monew.module.domain.notification.service.NotificationService;
+import com.codeit.team2.monew.module.domain.notification.event.InterestArticlesRegisteredEvent;
 import com.codeit.team2.monew.module.domain.relation.entity.ArticleInterest;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.item.Chunk;
 import org.springframework.batch.item.ItemWriter;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -32,7 +33,7 @@ public class BatchArticleWriter implements ItemWriter<List<ArticleInterestCreate
 
     private final ArticleRepository articleRepository;
     private final JdbcTemplate jdbcTemplate;
-    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public void write(Chunk<? extends List<ArticleInterestCreateCommand>> items) throws Exception {
@@ -121,9 +122,12 @@ public class BatchArticleWriter implements ItemWriter<List<ArticleInterestCreate
             .filter(ai -> newlySavedArticleIds.contains(ai.getArticle().getId()))
             .toList();
 
-        if (!newlyCreatedInterests.isEmpty()) {
-            notificationService.createArticleInterestNotification(newlyCreatedInterests);
-        }
+        // 관심사별 새 기사 수를 모아 이벤트 발행 → 청크가 커밋된 뒤 비동기로 구독자 알림 생성
+        Map<Interest, Long> articleCountByInterest = newlyCreatedInterests.stream()
+            .collect(Collectors.groupingBy(ArticleInterest::getInterest, Collectors.counting()));
+        articleCountByInterest.forEach((interest, count) -> eventPublisher.publishEvent(
+            new InterestArticlesRegisteredEvent(interest.getId(), interest.getName(),
+                count.intValue())));
 
     }
 

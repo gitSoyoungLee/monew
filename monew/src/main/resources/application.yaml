@@ -24,6 +24,8 @@ spring:
     job:
       name: deleteNotificationJob
       enabled: false  # 애플리케이션 시작 시 모든 배치 작업 자동 실행 방지
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   jackson:
     time-zone: Asia/Seoul
     date-format: yyyy-MM-dd HH:mm:ss
@@ -67,8 +69,17 @@ app:
   timezone: Asia/Seoul
 
 server:
+  shutdown: graceful
   tomcat:
     relaxed-query-chars: '[,]'
+    max-connections: 10000   # SSE 연결과 일반 API 가 함께 쓴다 (기본 8192)
+
+monew:
+  sse:
+    timeout: 30m             # 연결 최대 유지 시간 (지나면 브라우저가 재연결)
+    heartbeat-interval: 25s  # ALB idle timeout(60초)보다 짧게
+    max-per-user: 5
+    max-total: 5000          # 힙 768MB 기준 여유 있게. 넘으면 503 → 클라이언트는 폴링으로 대체
 
 springdoc:
   api-docs:

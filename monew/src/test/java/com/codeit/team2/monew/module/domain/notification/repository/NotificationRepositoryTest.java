@@ -61,7 +61,7 @@ class NotificationRepositoryTest {
     @Test
     void testConfirmAllByUserId() {
         User user = setupUserWithNotifications();
-        int updatedCount = notificationRepository.confirmAllByUserId(user.getId());
+        int updatedCount = notificationRepository.confirmAllByUserId(user.getId(), Instant.now());
         assertThat(updatedCount).isEqualTo(2);
 
         long remainingUnconfirmed = notificationRepository.countForPagination(user.getId());
@@ -69,11 +69,11 @@ class NotificationRepositoryTest {
     }
 
     @Test
-    void testDeleteByConfirmedIsTrueAndCreatedAtBefore() {
+    void testDeleteByConfirmedIsTrueAndUpdatedAtBefore() {
         User user = setupUserWithNotifications();
 
         Instant now = Instant.now();
-        int deleted = notificationRepository.deleteByConfirmedIsTrueAndCreatedAtBefore(
+        int deleted = notificationRepository.deleteByConfirmedIsTrueAndUpdatedAtBefore(
             now);
         assertThat(deleted).isEqualTo(1);
     }

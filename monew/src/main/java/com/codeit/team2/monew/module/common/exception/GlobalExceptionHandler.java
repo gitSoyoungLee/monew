@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -61,6 +62,12 @@ public class GlobalExceptionHandler {
         ErrorResponse errorResponse = ErrorResponse.from(ex);
 
         return createErrorResponseEntity(errorResponse);
+    }
+
+    // SSE 등 비동기 응답 중 클라이언트가 연결을 끊은 경우: 더 이상 응답을 쓸 수 없으므로 무시한다
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    protected void handleAsyncRequestNotUsable(AsyncRequestNotUsableException ex) {
+        log.debug("Async request not usable (client disconnected): {}", ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
