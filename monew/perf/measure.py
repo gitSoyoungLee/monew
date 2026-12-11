@@ -57,9 +57,10 @@ def redis_cli(*args):
 
 
 class App:
-    def __init__(self, cache_type, log_path):
+    def __init__(self, cache_type, log_path, extra=()):
         self.cache_type = cache_type
         self.log_path = log_path
+        self.extra = list(extra)
         self.proc = None
         self.offset = 0
 
@@ -78,7 +79,7 @@ class App:
                 "--news.naver.client-id=x", "--news.naver.client-secret=x",
                 "--aws.credentials.accessKey=x", "--aws.credentials.secretKey=x",
                 "--aws.s3.bucket-name=x",
-                "--server.port=%d" % PORT]
+                "--server.port=%d" % PORT] + self.extra
         self.logf = open(self.log_path, "w")
         self.proc = subprocess.Popen(args, stdout=self.logf, stderr=subprocess.STDOUT)
         deadline = time.time() + 180

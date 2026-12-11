@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ArticleServiceImpl implements ArticleService {
+
+    /**
+     * [측정 전용 브랜치 perf/remeasure-stages] 단계별 재측정용 스위치.
+     * in(기본값) = 현재 코드(IN 일괄 조회), n-plus-one = 4a53b00 이전 방식(1e59022 와 같은 루프).
+     */
+    @Value("${monew.bench.list-mode:in}")
+    private String benchListMode = "in";
 
     private final ArticleRepository articleRepository;
     private final ArticleViewRepository articleViewRepository;
@@ -121,6 +129,19 @@ public class ArticleServiceImpl implements ArticleService {
         Slice<Article> slices = articleRepository.findWithCursor(cursorPageRequestArticleDto);
 
         List<Article> articles = slices.getContent();
+        List<ArticleDto> articleDtos;
+        if ("n-plus-one".equals(benchListMode)) {
+            // [BENCH: 개선 전] 1e59022 와 같은 루프 - 기사마다 댓글 수 / 조회 여부를 개별 조회 (N+1)
+            articleDtos = new java.util.ArrayList<>();
+            for (Article article : articles) {
+                Long commentCount = commentRepository.countByArticle(article);
+                boolean viewedByMe = articleViewRepository.existsByUserIdAndArticleId(userId,
+                    article.getId());
+                articleDtos.add(new ArticleDto(article.getId(), article.getSource(),
+                    article.getSourceUrl(), article.getTitle(), article.getPublishedDate(),
+                    article.getSummary(), commentCount, article.getViewCount(), viewedByMe));
+            }
+        } else {
         List<UUID> articleIds = articles.stream().map(article -> article.getId())
             .collect(Collectors.toList());
         // DTO 매핑을 위해 필요한 값 bulk로 가져오기
@@ -133,13 +154,14 @@ public class ArticleServiceImpl implements ArticleService {
             articleIds);
 
         // Article -> ArticleDto 매핑
-        List<ArticleDto> articleDtos = articles.stream()
+        articleDtos = articles.stream()
             .map(article -> {
                 Long commentCount = commentCountMap.getOrDefault(article.getId(), 0L);
                 boolean viewedByMe = viewedArticleIds.contains(article.getId());
                 return articleMapper.toDto(article, commentCount, viewedByMe);
             })
             .toList();
+        }
 
         long totalElements = articleRepository.countFilteredTotalElements(
             cursorPageRequestArticleDto.keyword(), cursorPageRequestArticleDto.interestId(),
