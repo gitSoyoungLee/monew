@@ -1,0 +1,3 @@
+dataset=base counts=100000/300000/199804/1000 sizes=article_views=41 MB, articles=50 MB, comments=55 MB, users=320 kB
+== stage 1 mode=n-plus-one cache=none indexes=comments_pkey
+  cold: client 2452.94 query 1565.44 count 103 blks_read 138411
