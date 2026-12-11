@@ -1,0 +1,114 @@
+{
+ "env": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "nproc": "4",
+  "mem": "15GiB",
+  "java": "openjdk version \"17.0.21.1\" 2026-11-17",
+  "postgres": "16.16 (Debian 16.16-1.pgdg13+1)",
+  "redis": "7.4.12"
+ },
+ "datasets": [
+  {
+   "dataset": "base",
+   "warmup_5": {
+    "n": 10,
+    "client_ms": {
+     "avg": 95.6197975,
+     "min": 80.159549,
+     "max": 125.950984
+    },
+    "elapsed_ms": {
+     "avg": 87.61280000000001,
+     "min": 72.887,
+     "max": 116.13
+    },
+    "query_ms": {
+     "avg": 70.46369999999999,
+     "min": 55.346,
+     "max": 89.508
+    },
+    "query_count": [
+     5
+    ],
+    "cache": [
+     "-"
+    ]
+   },
+   "warmup_200": {
+    "n": 10,
+    "client_ms": {
+     "avg": 62.610668399999994,
+     "min": 56.729767,
+     "max": 69.725317
+    },
+    "elapsed_ms": {
+     "avg": 58.0415,
+     "min": 52.672,
+     "max": 64.697
+    },
+    "query_ms": {
+     "avg": 53.13340000000001,
+     "min": 48.209,
+     "max": 59.671
+    },
+    "query_count": [
+     5
+    ],
+    "cache": [
+     "-"
+    ]
+   }
+  },
+  {
+   "dataset": "prev",
+   "warmup_5": {
+    "n": 10,
+    "client_ms": {
+     "avg": 138.2865527,
+     "min": 119.646738,
+     "max": 171.363847
+    },
+    "elapsed_ms": {
+     "avg": 130.9349,
+     "min": 112.019,
+     "max": 163.48
+    },
+    "query_ms": {
+     "avg": 115.7823,
+     "min": 95.127,
+     "max": 147.299
+    },
+    "query_count": [
+     5
+    ],
+    "cache": [
+     "-"
+    ]
+   },
+   "warmup_200": {
+    "n": 10,
+    "client_ms": {
+     "avg": 116.5926719,
+     "min": 105.001399,
+     "max": 150.511815
+    },
+    "elapsed_ms": {
+     "avg": 110.98209999999999,
+     "min": 100.603,
+     "max": 141.054
+    },
+    "query_ms": {
+     "avg": 104.1173,
+     "min": 95.486,
+     "max": 128.379
+    },
+    "query_count": [
+     5
+    ],
+    "cache": [
+     "-"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+base warmup   5: client avg 95.62 (min 80.16 max 125.95) query 70.46 count [5]
+base warmup 200: client avg 62.61 (min 56.73 max 69.73) query 53.13 count [5]
+prev warmup   5: client avg 138.29 (min 119.65 max 171.36) query 115.78 count [5]
+prev warmup 200: client avg 116.59 (min 105.00 max 150.51) query 104.12 count [5]

@@ -1,0 +1,65 @@
+===== stage 2 (schema=public, indexes=comments_pkey)
+Finalize GroupAggregate  (cost=7796.64..7818.95 rows=190 width=24) (actual time=16.766..19.135 rows=45 loops=1)
+  Group Key: article_id
+  Buffers: shared hit=1800 read=3191
+  ->  Gather Merge  (cost=7796.64..7816.26 rows=158 width=24) (actual time=16.758..19.116 rows=46 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=1800 read=3191
+        ->  Partial GroupAggregate  (cost=6796.61..6798.00 rows=79 width=24) (actual time=14.010..14.024 rows=15 loops=3)
+              Group Key: article_id
+              Buffers: shared hit=1800 read=3191
+              ->  Sort  (cost=6796.61..6796.81 rows=79 width=32) (actual time=14.001..14.005 rows=49 loops=3)
+                    Sort Key: article_id
+                    Sort Method: quicksort  Memory: 27kB
+                    Buffers: shared hit=1800 read=3191
+                    Worker 0:  Sort Method: quicksort  Memory: 27kB
+                    Worker 1:  Sort Method: quicksort  Memory: 28kB
+                    ->  Parallel Seq Scan on comments c  (cost=0.12..6794.12 rows=79 width=32) (actual time=0.672..13.915 rows=49 loops=3)
+                          Filter: ((NOT deleted) AND (article_id = ANY ('{d84e1227-4b26-45cb-b18b-1b9d81e4fe4f,1bdbad52-58ea-47a8-97b8-df06955d6439,f29a3af9-7a8d-4c74-9820-54658c7dbc8e,2e004c5f-2098-4cbf-b890-b99b6b02ec27,a7d49da9-e74d-4700-a6f9-d09dc011af6b,cc7c6055-f246-4e5f-9a73-f50ec8e32742,3ca9958f-d095-4e7c-824b-0c94e4569bda,d3b3083a-0c40-4526-bba4-7146ed2fe7da,00d05918-0ea4-4c11-85da-e42a3142e766,c1bde72d-43cc-4781-b949-0bec448a4db2,4b07a1e9-16df-4992-9b39-26915c9b715d,d1a077c6-ed45-4259-bf01-5820e579d88b,1be2b779-d874-472b-80ab-3133bac4c6fe,1dc13a3e-24e2-4369-8582-0875bbf31966,0597621f-82ad-4adf-90e2-cfe797d6ff95,e7070aad-0a4b-4986-a40b-d603ad24bb57,92967094-a8ac-4074-b9a5-1114168a4aad,ca3e8ea2-4644-4a4d-a92e-7be41d4f722d,0e8a493f-433d-482e-9f63-8156f3e17ce7,3d35d159-61d1-4dd4-8c33-878cc0ea668b,34be0ade-75d7-4ead-9512-7e2d2e60d7f3,44362ab2-98bb-48e6-8cbf-b20047f85205,82319abd-832a-4260-b514-27c0c8a1708e,fdd7f1f1-8fa9-41f5-91ed-45b6b85da2ae,74a64240-1b50-4ac8-9ec3-bd6880d46d3d,11ea57b9-efe0-4b7d-a0ed-9d112874914a,47ac80c4-7397-492f-9a9e-b97921037bff,c0c984b4-2e54-4678-be73-db160b7c478f,d0a597e3-20c6-4fa6-a044-3a585c10f37e,dc1b1ec4-4522-4ce6-bdd9-c29e5e6b9552,6fc95e34-2a74-42a1-94f9-d9fc87fd4b40,9ce1e5e7-edaa-465d-8686-6885b264bf93,00a5b4d3-b87c-4597-af35-bf11bf601a49,b727bc43-f921-4c19-b796-803d2e9f748b,8dafb399-5cfc-4cb6-8144-6d9e2616df8a,b8957a8f-44bb-4570-afe3-b5487a57fa21,c3015229-961f-47f5-a25d-183788bba76c,16c6aeb2-0000-4969-950c-7de5091ab8d7,09b657d1-3541-4ef3-a835-7be512a38824,6ef9491d-b4bc-4ae4-95b0-3eae70e58400,037eceb7-90a2-47e7-b2bb-c4e9169f0d92,1fd46b15-d138-4f97-96f1-544091a0e703,a9a8b2ed-fd1f-44dd-8c82-4a77dfa07232,76664940-6e34-4d20-931d-582154480221,bc451fc1-4ebd-4a0e-b44b-6194c5cd1ba6,d59c6382-b3b4-4897-af4c-8dac363a6bf1,4ba92749-fa2e-46ea-8f7a-4011ed0e30e5,3a6d9f64-b6a9-4fff-b542-aa9555205af2,4ffe0b8a-d68a-4d82-a279-66a1e53f70be,d0cf0bbf-e0aa-495d-b3be-0ed2c4b22635}'::uuid[])))
+                          Rows Removed by Filter: 99951
+                          Buffers: shared hit=1728 read=3191
+Planning:
+  Buffers: shared hit=76
+Planning Time: 0.324 ms
+Execution Time: 19.201 ms
+
+===== stage 4 (schema=public, indexes=comments_pkey,idx_comments_article_id)
+GroupAggregate  (cost=0.42..230.48 rows=194 width=24) (actual time=0.052..0.352 rows=45 loops=1)
+  Group Key: article_id
+  Buffers: shared hit=201
+  ->  Index Scan using idx_comments_article_id on comments c  (cost=0.42..227.56 rows=194 width=32) (actual time=0.038..0.312 rows=147 loops=1)
+        Index Cond: (article_id = ANY ('{d84e1227-4b26-45cb-b18b-1b9d81e4fe4f,1bdbad52-58ea-47a8-97b8-df06955d6439,f29a3af9-7a8d-4c74-9820-54658c7dbc8e,2e004c5f-2098-4cbf-b890-b99b6b02ec27,a7d49da9-e74d-4700-a6f9-d09dc011af6b,cc7c6055-f246-4e5f-9a73-f50ec8e32742,3ca9958f-d095-4e7c-824b-0c94e4569bda,d3b3083a-0c40-4526-bba4-7146ed2fe7da,00d05918-0ea4-4c11-85da-e42a3142e766,c1bde72d-43cc-4781-b949-0bec448a4db2,4b07a1e9-16df-4992-9b39-26915c9b715d,d1a077c6-ed45-4259-bf01-5820e579d88b,1be2b779-d874-472b-80ab-3133bac4c6fe,1dc13a3e-24e2-4369-8582-0875bbf31966,0597621f-82ad-4adf-90e2-cfe797d6ff95,e7070aad-0a4b-4986-a40b-d603ad24bb57,92967094-a8ac-4074-b9a5-1114168a4aad,ca3e8ea2-4644-4a4d-a92e-7be41d4f722d,0e8a493f-433d-482e-9f63-8156f3e17ce7,3d35d159-61d1-4dd4-8c33-878cc0ea668b,34be0ade-75d7-4ead-9512-7e2d2e60d7f3,44362ab2-98bb-48e6-8cbf-b20047f85205,82319abd-832a-4260-b514-27c0c8a1708e,fdd7f1f1-8fa9-41f5-91ed-45b6b85da2ae,74a64240-1b50-4ac8-9ec3-bd6880d46d3d,11ea57b9-efe0-4b7d-a0ed-9d112874914a,47ac80c4-7397-492f-9a9e-b97921037bff,c0c984b4-2e54-4678-be73-db160b7c478f,d0a597e3-20c6-4fa6-a044-3a585c10f37e,dc1b1ec4-4522-4ce6-bdd9-c29e5e6b9552,6fc95e34-2a74-42a1-94f9-d9fc87fd4b40,9ce1e5e7-edaa-465d-8686-6885b264bf93,00a5b4d3-b87c-4597-af35-bf11bf601a49,b727bc43-f921-4c19-b796-803d2e9f748b,8dafb399-5cfc-4cb6-8144-6d9e2616df8a,b8957a8f-44bb-4570-afe3-b5487a57fa21,c3015229-961f-47f5-a25d-183788bba76c,16c6aeb2-0000-4969-950c-7de5091ab8d7,09b657d1-3541-4ef3-a835-7be512a38824,6ef9491d-b4bc-4ae4-95b0-3eae70e58400,037eceb7-90a2-47e7-b2bb-c4e9169f0d92,1fd46b15-d138-4f97-96f1-544091a0e703,a9a8b2ed-fd1f-44dd-8c82-4a77dfa07232,76664940-6e34-4d20-931d-582154480221,bc451fc1-4ebd-4a0e-b44b-6194c5cd1ba6,d59c6382-b3b4-4897-af4c-8dac363a6bf1,4ba92749-fa2e-46ea-8f7a-4011ed0e30e5,3a6d9f64-b6a9-4fff-b542-aa9555205af2,4ffe0b8a-d68a-4d82-a279-66a1e53f70be,d0cf0bbf-e0aa-495d-b3be-0ed2c4b22635}'::uuid[]))
+        Filter: (NOT deleted)
+        Buffers: shared hit=201
+Planning:
+  Buffers: shared hit=89
+Planning Time: 0.480 ms
+Execution Time: 0.396 ms
+
+===== stage 2 (schema=bench, indexes=comments_pkey)
+Finalize GroupAggregate  (cost=23651.89..23715.12 rows=536 width=24) (actual time=66.389..68.783 rows=50 loops=1)
+  Group Key: article_id
+  Buffers: shared hit=1800 read=14665
+  ->  Gather Merge  (cost=23651.89..23707.52 rows=448 width=24) (actual time=66.376..68.741 rows=141 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=1800 read=14665
+        ->  Partial GroupAggregate  (cost=22651.87..22655.79 rows=224 width=24) (actual time=63.626..63.681 rows=47 loops=3)
+              Group Key: article_id
+              Buffers: shared hit=1800 read=14665
+              ->  Sort  (cost=22651.87..22652.43 rows=224 width=32) (actual time=63.617..63.630 rows=174 loops=3)
+                    Sort Key: article_id
+                    Sort Method: quicksort  Memory: 33kB
+                    Buffers: shared hit=1800 read=14665
+                    Worker 0:  Sort Method: quicksort  Memory: 35kB
+                    Worker 1:  Sort Method: quicksort  Memory: 34kB
+                    ->  Parallel Seq Scan on comments c  (cost=0.12..22643.12 rows=224 width=32) (actual time=0.346..63.437 rows=174 loops=3)
+                          Filter: ((NOT deleted) AND (article_id = ANY ('{42f8544c-ccfa-4984-b724-926efa193242,ba65dc11-c2c4-417b-bfae-c6865f305536,022e772f-55e2-4a4c-bdc4-1bbaa6625a72,e694e580-8a78-44f7-a0ed-c906477ab36e,aeb6bebb-7141-4246-af49-36bed175a390,9f02f7dd-4a0d-476b-a6a7-84d9dff6841d,3adeb78d-524c-4f88-b046-7b5be852ed6c,11c7f7d5-d2ac-4ba2-bba5-3c5d48016bee,f162b0a4-63cd-4a66-9d33-fa636189f932,dbaa22af-3385-4444-8591-c4760b1d5efc,0e3e8d84-7fc4-4ae4-8266-e893d4c0e11b,f29a5dd8-b4f1-4235-836e-07fbbdabdd4b,722355d0-910f-4859-adc1-4810dfd427ca,3dd1f8fb-1a43-4703-9f19-97f1bc3b4713,906eb35c-b8bd-48fa-a32e-ae56623ba9dd,c6109b58-ef52-4934-86b3-1ba6fb5af639,906baa49-e24b-4112-b0ff-e92955a23a23,68abea86-0901-4834-bcb0-ca2c99dbdba9,4cd89eda-60ce-42aa-9779-b0469cf3ac0a,708867eb-40c8-40b7-8127-ee3a47b62d6a,e48c74db-b857-4280-9ed2-a0933ba87ded,ffca0413-3594-459f-8d43-62e1454d22b7,cb6a29eb-93d8-4259-b290-6e9427df38dc,772f785c-9129-4ec4-a364-07abce333f6a,22b3cefa-c494-4ca5-8a11-fba2d7e98efc,e51f6687-0bc9-47d1-9ece-888b9b2fbe4c,6e973ccf-929e-4216-a999-1a11e09531f2,af52ea9d-9043-41d9-a83b-805b8a481702,e9b3e570-21d3-4748-9594-9b9f7e0f9af0,708cea76-b5d2-48b4-8b2e-dc4916aff7c2,47e1abbe-8415-453a-8302-ec4f30fe8f08,0fc6f97f-59ef-432e-9bef-bb18981b1e86,8ab91ef6-5831-4310-9e62-8192c46b79f8,f9a91357-8faa-444c-90b9-a8c152e2e932,e005b6e8-207d-4118-b3d3-64d177a5bc57,59e714a4-b922-4f88-8d35-695a086c536a,e026eb9b-4cb4-48b1-921d-b313842c146e,9afa2a15-b2c5-4853-8999-ba8507ef1534,cbdd9bf5-f12c-4636-ba6b-c1032eb6b83d,d39e96c3-b113-422a-a9e6-ed15ffbf2762,e5ce5e74-b562-4134-b8d0-94875df0e907,4ba85fa5-ce24-447f-abb7-c72fc6b652b2,3247ac97-a48c-419b-ac12-970519002bdd,2f6eb69e-4545-48a5-a386-39e89f0e3e92,bf7f78de-9869-4cb5-bf53-86c4ce75f814,16246ac7-cd39-4e27-a6ab-1dfa1c248741,d55542bb-8827-4b89-9dbb-510f1953feb8,c0b9c975-4866-43b9-9902-48f0c34beec0,d49f65e1-259b-40ed-9225-53e5825b29bd,ef9d58ba-81d3-47ef-bd64-610208e68c06}'::uuid[])))
+                          Rows Removed by Filter: 333160
+                          Buffers: shared hit=1728 read=14665
+Planning:
+  Buffers: shared hit=76
+Planning Time: 0.476 ms
+Execution Time: 68.868 ms
+

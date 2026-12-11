@@ -1,3 +1,23 @@
 dataset=base counts=100000/300000/199804/1000 sizes=article_views=41 MB, articles=50 MB, comments=55 MB, users=320 kB
 == stage 1 mode=n-plus-one cache=none indexes=comments_pkey
   cold: client 2452.94 query 1565.44 count 103 blks_read 138411
+  warm: client avg 854.37 (min 821.71, max 948.01) query 765.52 count [103] blks_read 67400
+== stage 2 mode=in cache=none indexes=comments_pkey
+  cold: client 817.77 query 150.67 count 5 blks_read 14363
+  warm: client avg 101.54 (min 89.44, max 116.30) query 73.91 count [5] blks_read 106510
+== stage 3 mode=in cache=redis indexes=comments_pkey
+  cold: client 1116.25 query 162.20 count 6 blks_read 14465
+  hit : client avg 46.01 (min 40.46, max 51.75) query 22.20 count [4] blks_read 39110
+  miss: client avg 93.27 (min 75.27, max 111.18) query 65.10 count [6] blks_read 91110
+== stage 4 mode=in cache=redis indexes=comments_pkey,idx_comments_article_id
+  cold: client 1299.46 query 109.30 count 6 blks_read 9647
+  hit : client avg 28.85 (min 22.37, max 44.70) query 3.20 count [4] blks_read 0
+  miss: client avg 75.14 (min 62.03, max 90.69) query 46.07 count [6] blks_read 66400
+dataset=prev counts=100000/1000000/999615/10001 sizes=article_views=189 MB, articles=58 MB, comments=180 MB, users=2584 kB
+== stage 1 mode=n-plus-one cache=none indexes=comments_pkey
+  cold: client 3364.93 query 2476.44 count 103 blks_read 712801
+  warm: client avg 2239.64 (min 2040.33, max 2331.12) query 2105.51 count [103] blks_read 200851
+== stage 2 mode=in cache=none indexes=comments_pkey
+  cold: client 844.57 query 267.04 count 5 blks_read 27114
+  warm: client avg 137.77 (min 120.69, max 152.60) query 114.04 count [5] blks_read 233910
+saved /home/user/monew/monew/perf/results/results-remeasure.json
